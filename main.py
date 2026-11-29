@@ -16,6 +16,8 @@ STRIPS_CONFIG = [
     {"nrows": 8, "ncols": 32, "y_offset": 0, "zigzag": True},
     {"nrows": 8, "ncols": 32, "y_offset": 8, "zigzag": True},
     {"nrows": 8, "ncols": 32, "y_offset": 16, "zigzag": True},
+    {"nrows": 8, "ncols": 32, "y_offset": 24, "zigzag": True},
+    {"nrows": 8, "ncols": 32, "y_offset": 32, "zigzag": True},
 ]
 
 

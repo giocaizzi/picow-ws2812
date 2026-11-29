@@ -1,12 +1,12 @@
 /*
  * Ledwall Enclosure - Prototype v1
  *
- * Parametric enclosure for 40x32 WS2812B LED wall
+ * Parametric enclosure for a 32x40 WS2812B LED wall
  * with Raspberry Pi Pico W controller.
  *
  * Setup:
  *   5x 8x32 flexible LED matrix panels (10mm pitch)
- *   arranged horizontally → 32 rows × 40 cols (landscape)
+ *   stacked vertically → 40 rows × 32 cols (portrait)
  *   Elevated shelf with wiring channels (Schema 2 power injection)
  *   Raspberry Pi Pico W controller (bottom rear)
  *   DC barrel jack 5.5×2.1mm power input
@@ -27,11 +27,11 @@
 // ================================================================
 
 /* [LED Matrix] */
-led_cols        = 40;       // columns (5 panels × 8, landscape)
-led_rows        = 32;       // total rows
+led_cols        = 32;       // columns per panel
+led_rows        = 40;       // total rows (5 panels × 8)
 led_pitch       = 10;       // mm between LED centers
-num_panels      = 5;        // number of 8×32 panels (arranged horizontally)
-panel_cols      = 8;        // columns per panel (each panel rotated 90°)
+num_panels      = 5;        // number of 8×32 panels (stacked vertically)
+panel_rows      = 8;        // rows per panel
 led_pcb_thick   = 3;        // mm flexible PCB + LEDs
 
 /* [Enclosure] */
@@ -39,11 +39,12 @@ wall            = 3;        // mm wall thickness
 back            = 2;        // mm back panel thickness
 radius          = 8;        // mm corner radius
 margin          = 5;        // mm margin around LED area
-cavity_depth    = 18;       // mm internal cavity depth
+cavity_depth    = 22;       // mm internal cavity depth
 
 /* [Diffuser] */
 diff_thick      = 1.5;      // mm diffuser panel thickness
 diff_lip        = 1.5;      // mm lip overlap for seating
+diff_clearance  = 0.2;      // mm clearance per edge between cover and recess
 
 /* [Raspberry Pi Pico W] */
 pico_l          = 51;       // mm board length
@@ -61,9 +62,11 @@ standoff_d      = 5;        // mm standoff outer diameter
 
 /* [DC Barrel Jack] */
 barrel_d        = 8;        // mm panel-mount hole diameter
+barrel_body_l   = 14;       // mm body length behind the wall
+barrel_nut_d    = 10;       // mm mounting nut diameter
 
 /* [LED Panel Shelf] */
-shelf_h         = 8;        // mm height above back panel (wiring clearance)
+shelf_h         = 12;       // mm height above back (Pico/USB and jack clearance)
 shelf_t         = 2;        // mm rail/rib wall thickness
 chan_bus_w      = 10;       // mm power bus channel width (left, in cross ribs)
 chan_inj_w      = 20;       // mm injection wire channel width (center, in cross ribs)
@@ -87,26 +90,32 @@ $fn             = 60;
 // DERIVED DIMENSIONS
 // ================================================================
 
-led_w       = led_cols * led_pitch;             // 400
-led_h       = led_rows * led_pitch;             // 320
-pan_w       = panel_cols * led_pitch;           // 80
+led_w       = led_cols * led_pitch;             // 320
+led_h       = led_rows * led_pitch;             // 400
+pan_h       = panel_rows * led_pitch;           // 80
 
-enc_w       = led_w + 2 * (margin + wall);      // 416
-enc_h       = led_h + 2 * (margin + wall);      // 336
-enc_d       = back + cavity_depth;              // 20
+enc_w       = led_w + 2 * (margin + wall);      // 336
+enc_h       = led_h + 2 * (margin + wall);      // 416
+enc_d       = back + cavity_depth;              // 24
 
-cav_w       = enc_w - 2 * wall;                 // 410
-cav_h       = enc_h - 2 * wall;                 // 330
+cav_w       = enc_w - 2 * wall;                 // 330
+cav_h       = enc_h - 2 * wall;                 // 410
 in_r        = max(1, radius - wall);            // 5
 
-dif_w       = cav_w + 2 * diff_lip;
-dif_h       = cav_h + 2 * diff_lip;
-dif_r       = in_r + diff_lip;
-
+recess_w    = cav_w + 2 * diff_lip;             // 333
+recess_h    = cav_h + 2 * diff_lip;             // 413
+recess_r    = in_r + diff_lip;                  // 6.5
+dif_w       = recess_w - 2 * diff_clearance;    // 332.6
+dif_h       = recess_h - 2 * diff_clearance;    // 412.6
+dif_r       = recess_r - diff_clearance;        // 6.3
 // Pico W position: bottom-center, USB facing bottom edge
 pico_x      = enc_w / 2 - pico_w / 2;
 pico_y      = wall + 2;                         // 2mm from inner bottom wall
 pico_z      = back;
+
+// Barrel jack sits below the LED shelf, with room for its mounting nut.
+barrel_x    = enc_w / 2 + 50;
+barrel_z    = back + shelf_h / 2;
 
 // LED panel shelf positions
 led_x0      = wall + margin;                    // 8 - X start of LED area
@@ -114,9 +123,14 @@ led_y0      = wall + margin;                    // 8 - Y start of LED area
 
 // Blind nail mount position: top-center of back panel
 mount_x         = enc_w / 2;
-mount_y         = enc_h - 28;                   // wide entry Y
+mount_y         = enc_h - 28;                   // wide entry Y (388)
 mount_boss_h    = mount_depth - back;           // boss protrusion into cavity
 mount_cut_depth = mount_depth - mount_floor;    // cut depth (leaves closed floor)
+
+assert(led_rows == num_panels * panel_rows, "Panel count must match LED rows");
+assert(shelf_h >= standoff_h + pico_usb_total + 1, "Pico USB needs shelf clearance");
+assert(shelf_h >= barrel_nut_d + 2, "Barrel nut needs shelf clearance");
+assert(cavity_depth > shelf_h + led_pcb_thick + diff_thick, "No diffusion gap");
 
 // ================================================================
 // PRIMITIVE MODULES
@@ -182,37 +196,34 @@ module led_shelf() {
     translate([wall, led_y0 + led_h, back])
         cube([cav_w, margin, shelf_h]);
 
-    // Cross ribs between panels (now vertical, between horizontally-arranged panels)
+    // Horizontal cross ribs between vertically stacked panels.
     for (i = [1 : num_panels - 1]) {
-        rib_x    = led_x0 + i * pan_w - shelf_t / 2;
+        rib_y    = led_y0 + i * pan_h - shelf_t / 2;
         bus_end  = wall + chan_bus_w;
-        inj_y0   = enc_h / 2 - chan_inj_w / 2;
-        inj_y1   = enc_h / 2 + chan_inj_w / 2;
-        data_y0  = led_y0 + led_h + margin - chan_data_w;
+        inj_x0   = enc_w / 2 - chan_inj_w / 2;
+        inj_x1   = enc_w / 2 + chan_inj_w / 2;
+        data_x0  = led_x0 + led_w + margin - chan_data_w;
 
-        // Segment 1: bottom solid section — gap at bottom passes power bus wires
-        translate([rib_x, bus_end, back])
-            cube([shelf_t, inj_y0 - bus_end, shelf_h]);
-
-        // Segment 2: top solid section — center gap passes injection wires,
-        //            gap at top passes data chain wires to next panel
-        translate([rib_x, inj_y1, back])
-            cube([shelf_t, data_y0 - inj_y1, shelf_h]);
+        // Left and right sections leave power, injection and data wire gaps.
+        translate([bus_end, rib_y, back])
+            cube([inj_x0 - bus_end, shelf_t, shelf_h]);
+        translate([inj_x1, rib_y, back])
+            cube([data_x0 - inj_x1, shelf_t, shelf_h]);
     }
 
-    // Interior X-direction support ribs (reduced height for wire crossing)
+    // Vertical support ribs, lowered to allow wires to cross.
     center_rib_h = shelf_h - 3;
-    for (fy = [1/3, 2/3]) {
-        rib_y = led_y0 + led_h * fy - shelf_t / 2;
-        translate([led_x0, rib_y, back])
-            cube([led_w, shelf_t, center_rib_h]);
+    for (fx = [1/3, 2/3]) {
+        rib_x = led_x0 + led_w * fx - shelf_t / 2;
+        translate([rib_x, led_y0, back])
+            cube([shelf_t, led_h, center_rib_h]);
     }
 }
 
 /// LED panel visual model (preview only, not for printing)
 module led_panel_visual() {
     color("Black", 0.5)
-        cube([pan_w, led_h, led_pcb_thick]);
+        cube([led_w, pan_h, led_pcb_thick]);
 }
 
 // ================================================================
@@ -222,60 +233,43 @@ module led_panel_visual() {
 module enclosure() {
     difference() {
         union() {
-            // --- Main shell ---
             difference() {
-                // --- Outer shell ---
                 rbox(enc_w, enc_h, enc_d, radius);
-
-                // --- Inner cavity ---
                 translate([wall, wall, back])
                     rbox(cav_w, cav_h, cavity_depth + 1, in_r);
-
-                // --- Diffuser recess (front step) ---
                 translate([wall - diff_lip, wall - diff_lip, enc_d - diff_thick])
-                    rbox(dif_w, dif_h, diff_thick + 1, dif_r);
-
-                // --- USB cutout (bottom wall, centered on Pico W) ---
-                translate([
-                    enc_w / 2 - usb_cut_w / 2,
-                    -0.5,
-                    back + standoff_h - 1
-                ])
-                    cube([usb_cut_w, wall + 1, usb_cut_h]);
-
-                // --- DC barrel jack hole (bottom wall, offset right) ---
-                translate([
-                    enc_w / 2 + 50,
-                    -0.5,
-                    back + cavity_depth / 2
-                ])
-                    rotate([-90, 0, 0])
-                        cylinder(d = barrel_d, h = wall + 1);
+                    rbox(recess_w, recess_h, diff_thick + 1, recess_r);
             }
 
-            // --- Blind nail mount boss (solid, interior of back panel) ---
             translate([mount_x, mount_y, 0])
                 mount_boss();
+
+            // Pico W standoffs: board mounting holes are 4.8/2 mm from its edges.
+            translate([pico_x, pico_y, back]) {
+                dx = (pico_w - pico_hole_sp_w) / 2;
+                dy = (pico_l - pico_hole_sp_l) / 2;
+                for (x = [dx, dx + pico_hole_sp_w],
+                     y = [dy, dy + pico_hole_sp_l])
+                    translate([x, y, 0])
+                        standoff(standoff_d, pico_hole_d, standoff_h);
+            }
+            led_shelf();
         }
 
-        // --- Blind nail mount cut (keyhole, closed floor prevents perforation) ---
         translate([mount_x, mount_y, 0])
             mount_cut();
-    }
 
-    // --- Pico W mounting standoffs ---
-    // dx/dy: offset from board edge to nearest mounting hole center
-    translate([pico_x, pico_y, back]) {
-        dx = (pico_w - pico_hole_sp_w) / 2;  // 4.8 mm
-        dy = (pico_l - pico_hole_sp_l) / 2;  // 2.0 mm
-        for (x = [dx, dx + pico_hole_sp_w],
-             y = [dy, dy + pico_hole_sp_l])
-            translate([x, y, 0])
-                standoff(standoff_d, pico_hole_d, standoff_h);
-    }
+        translate([enc_w / 2 - usb_cut_w / 2, -0.5, back + standoff_h - 1])
+            cube([usb_cut_w, wall + 1, usb_cut_h]);
 
-    // --- LED panel shelf (elevated surface with wiring channels) ---
-    led_shelf();
+        translate([barrel_x, -0.5, barrel_z])
+            rotate([-90, 0, 0])
+                cylinder(d = barrel_d, h = wall + 1);
+
+        // Clear the shelf/ribs behind the jack for its body and mounting nut.
+        translate([barrel_x - (barrel_nut_d + 2) / 2, wall, back])
+            cube([barrel_nut_d + 2, barrel_body_l, shelf_h]);
+    }
 }
 
 // ================================================================
@@ -312,6 +306,7 @@ module pico_visual() {
 // ================================================================
 
 /* [Display] */
+part            = "assembly"; // [assembly,body,diffuser]
 show_body       = true;
 show_diffuser   = true;
 show_pico       = false;
@@ -320,34 +315,32 @@ explode         = true;  // set to true to separate diffuser for inspection
 
 ex = explode ? 40 : 0;  // Z offset applied to diffuser when exploded
 
-if (show_body)
-    color("DimGray")
-        enclosure();
+assert(part == "assembly" || part == "body" || part == "diffuser", "Unknown part");
 
-if (show_pico)
-    // board surface sits flush on top of standoffs
-    translate([pico_x, pico_y, back + standoff_h])
-        pico_visual();
+if (part == "body")
+    enclosure();
+else if (part == "diffuser")
+    diffuser();
+else {
+    if (show_body)
+        color("DimGray")
+            enclosure();
 
-if (show_panels)
-    // arrange 5 panels horizontally on top of the shelf surface
-    for (i = [0 : num_panels - 1])
-        translate([led_x0 + i * pan_w, led_y0, back + shelf_h])
-            led_panel_visual();
+    if (show_pico)
+        translate([pico_x, pico_y, back + standoff_h])
+            pico_visual();
 
-if (show_diffuser)
-    // diffuser seats into front recess; explode lifts it forward for inspection
-    translate([
-        wall - diff_lip,
-        wall - diff_lip,
-        enc_d - diff_thick + ex
-    ])
-        color("White", 0.3)
-            diffuser();
+    if (show_panels)
+        for (i = [0 : num_panels - 1])
+            translate([led_x0, led_y0 + i * pan_h, back + shelf_h])
+                led_panel_visual();
 
-// ================================================================
-// STL EXPORT HELPERS
-// Uncomment ONE at a time, then render (F6) and export STL.
-// ================================================================
-// enclosure();
-// translate([0, 0, diff_thick]) rotate([180, 0, 0]) diffuser();
+    if (show_diffuser)
+        translate([
+            wall - diff_lip + diff_clearance,
+            wall - diff_lip + diff_clearance,
+            enc_d - diff_thick + ex
+        ])
+            color("White", 0.3)
+                diffuser();
+}

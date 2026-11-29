@@ -8,14 +8,14 @@ class Settings(BaseSettings):
 
     # Display dimensions
     display_width: int = 32
-    display_height: int = 24
+    display_height: int = 40
 
     # Target device
     target_ip: str = "192.168.1.100"
     target_port: int = 21324
 
     # Rendering
-    fps: int = 30
+    fps: int = 20
 
     # Server
     host: str = "0.0.0.0"
