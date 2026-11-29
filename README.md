@@ -14,6 +14,8 @@
 
 A MicroPython package to power a WS2812B LED wall matrix, a host-side server that renders and streams frames to it, preview tooling and a 3D-printed enclosure.
 
+Default wall: **32×40 LEDs**, five stacked 8×32 panels, driven on Pico GPIO 28.
+
 ## Quickstart
 
 ```sh

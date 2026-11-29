@@ -79,40 +79,37 @@ SCENE_REGISTRY: dict[str, dict] = {
     },
     "FullWall": {
         "width": 32,
-        "height": 24,
+        "height": 40,
         "dot_radius": 0.3,
         "layers": lambda: [
-            # Row 1 (y=0): Weather + Bitcoin
-            (_make_weather(16, 8), 0, 0),
-            (_make_bitcoin(16, 8), 16, 0),
-            # Row 2 (y=8): Clock + Static text
-            (Clock({"color": [0, 255, 0]}, 16, 8), 0, 8),
-            (StaticText({"text": "HELLO", "color": [255, 255, 255]}, 16, 8), 16, 8),
-            # Row 3 (y=16): Scrolling text full width
+            (_make_weather(32, 8), 0, 0),
+            (_make_bitcoin(32, 8), 0, 8),
+            (Clock({"color": [0, 255, 0]}, 32, 8), 0, 16),
+            (StaticText({"text": "HELLO", "color": [255, 255, 255]}, 32, 8), 0, 24),
             (
                 ScrollingText({"text": "LED WALL", "color": [0, 200, 255]}, 32, 8),
                 0,
-                16,
+                32,
             ),
         ],
     },
     "FullWall-Animated": {
         "width": 32,
-        "height": 24,
+        "height": 40,
         "dot_radius": 0.3,
         "layers": lambda: [
-            (_make_weather(16, 8), 0, 0),
-            (_make_bitcoin(16, 8), 16, 0),
-            (Clock({"color": [0, 255, 0]}, 16, 8), 0, 8),
+            (_make_weather(32, 8), 0, 0),
+            (_make_bitcoin(32, 8), 0, 8),
+            (Clock({"color": [0, 255, 0]}, 32, 8), 0, 16),
             (
-                ScrollingText({"text": "HELLO WORLD", "color": [255, 200, 0]}, 16, 8),
-                16,
-                8,
+                ScrollingText({"text": "HELLO WORLD", "color": [255, 200, 0]}, 32, 8),
+                0,
+                24,
             ),
             (
                 ScrollingText({"text": "LED WALL", "color": [0, 200, 255]}, 32, 8),
                 0,
-                16,
+                32,
             ),
         ],
     },
