@@ -3,7 +3,7 @@ Ledwall Enclosure - Component Dimensions Reference
 All dimensions in millimeters (mm).
 Sources: Official Raspberry Pi Pico W Datasheet (RP-008312-DS),
          WS2812B 8x32 flexible matrix panel datasheets.
-Last updated: 2026-03-04
+Last updated: 2026-11-28
 
 
 1. RASPBERRY PI PICO W
@@ -75,6 +75,8 @@ Power:                   Parallel feed to each panel recommended
 Max combined current:    ~77A (full white, theoretical max)
 Typical current:         ~15-25A (mixed content)
 Power supply spec:       5V 10A (project spec: conservative/dimmed usage)
+Raw RGB frame wire time:  38.4ms at 800kHz (1280 x 24 bits)
+Server default rate:     20 FPS (50ms frame interval; hardware validation needed)
 
 
 4. DC BARREL JACK (5.5 x 2.1mm, panel mount)
@@ -102,20 +104,29 @@ LED area margin:         5.0 (around LED grid inside enclosure)
 Wall thickness:          3.0
 Back panel thickness:    2.0
 Corner radius:           8.0
-Internal depth:          18.0
+Internal depth:          22.0
 
 Enclosure outer width:   336.0  [320 + 2*(5+3)]
 Enclosure outer height:  416.0  [400 + 2*(5+3)]
-Enclosure outer depth:   20.0   [2 + 18]
+Enclosure outer depth:   24.0   [2 + 22]
 
 Diffuser thickness:      1.5
 Diffuser lip overlap:    1.5
+Diffuser edge clearance: 0.2 per side
+Diffuser dimensions:     332.6 x 412.6 x 1.5
+Diffuser recess:         333.0 x 413.0
 
-LED panel shelf height:  8.0  (above back panel; wiring cavity underneath)
+LED panel shelf height:  12.0 (above back panel; Pico/USB and jack clearance)
 Shelf rail/rib thick:    2.0
-Panel sits at Z:         10.0  [2 back + 8 shelf]
-Panel top at Z:          13.0  [10 + 3 PCB]
-Diffusion gap:           5.5   [18.5 diffuser bottom − 13 panel top]
+Panel sits at Z:         14.0  [2 back + 12 shelf]
+Panel top at Z:          17.0  [14 + 3 PCB]
+Diffusion gap:           5.5   [22.5 diffuser bottom − 17 panel top]
+
+Pico board bottom at Z:  6.0   [2 back + 4 standoff]
+Pico USB top at Z:       12.7  [6 + 6.7]
+USB-to-panel clearance:  1.3   [14 − 12.7]
+Barrel jack center Z:    8.0   [2 back + 12/2]
+Jack mounting clearance: 12 x 14 x 12 behind the bottom wall
 
 Wiring channel gaps in cross ribs:
   Power bus (left):      10.0
